@@ -1,6 +1,7 @@
 package login
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/8h9x/BlastBot/internal/sessions"
@@ -21,9 +22,9 @@ func SessionCheckHandler(event *handler.CommandEvent) error {
 		return fmt.Errorf("unable to get session for user (%s): %s", discordId, err)
 	}
 
-	me, err := session.AccountService.GetUserByID(session.CurrentCredentials().AccountID)
+	me, err := session.Me(context.Background())
 	if err != nil {
-		return fmt.Errorf("unable to fetch me: %s", err)
+		return fmt.Errorf("failed to fetch user info for account (%s): %s", me.ID, err)
 	}
 
 	err = event.CreateMessage(discord.MessageCreate{

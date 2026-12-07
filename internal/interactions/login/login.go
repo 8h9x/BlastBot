@@ -5,14 +5,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"log"
 	"strings"
 	"time"
 
 	"github.com/8h9x/BlastBot/internal/database"
 	"github.com/8h9x/BlastBot/internal/sessions"
-	"github.com/8h9x/fortgo"
-	"github.com/8h9x/fortgo/account"
+	"github.com/8h9x/fortgo/auth"
 	"github.com/8h9x/fortgo/consts"
 	"github.com/8h9x/fortgo/eos"
 	"github.com/disgoorg/disgo/discord"
@@ -35,27 +33,24 @@ type TemporaryTokenSource struct {
 	token eos.Token
 }
 
-func (s *TemporaryTokenSource) Token(ctx context.Context) (string, error) {
-	return s.token.AccessToken, nil
+func (s *TemporaryTokenSource) Token(ctx context.Context) (*auth.Token, error) {
+	return s.token.AuthToken(), nil
 }
 
 func Handler(event *handler.CommandEvent) error {
 	src := &TemporaryTokenSource{}
-	client := eos.New(fortgo.NewHTTPClient(src))
+	client := eos.New(auth.NewHTTPClient(src))
 
 	clientToken, err := client.GetToken(
-		&account.AuthClient{
-			ID:     consts.UEFNClientID,
-			Secret: consts.UEFNClientSecret,
-		},
-		account.TokenGrantClientCredentials(),
-		account.TokenTypeDefault,
+		context.Background(),
+		auth.UEFNClient,
+		auth.TokenGrantClientCredentials(),
 	)
 	if err != nil {
 		return err
 	}
 
-	deviceAuthorization, err := client.CreateDeviceCode(clientToken)
+	deviceAuthorization, err := client.CreateDeviceCode(context.Background(), clientToken)
 	if err != nil {
 		return err
 	}
@@ -69,10 +64,7 @@ func Handler(event *handler.CommandEvent) error {
 
 	src.token, err = waitForConfirmAndGetToken(
 		client,
-		&account.AuthClient{
-			ID:     consts.UEFNClientID,
-			Secret: consts.UEFNClientSecret,
-		},
+		auth.UEFNClient,
 		deviceAuthorization.DeviceCode,
 		interval,
 		timeout,
@@ -81,15 +73,15 @@ func Handler(event *handler.CommandEvent) error {
 		return err
 	}
 
-	ex, err := client.GetExchangeCode()
+	ex, err := client.GetExchangeCode(context.Background())
 	if err != nil {
 		return err
 	}
 
 	token, err := client.GetToken(
-		account.FortnitePS4USClient,
-		account.TokenGrantExchangeCode(ex.Code),
-		account.TokenTypeDefault,
+		context.Background(),
+		auth.FortnitePS4USClient,
+		auth.TokenGrantExchangeCode(ex.Code),
 		"offline_access",
 	)
 	if err != nil {
@@ -154,17 +146,17 @@ func Handler(event *handler.CommandEvent) error {
 		}
 	}
 
-	session, err := sessions.CreateSession(account.TokenGrantRefreshToken(refreshPayload.JTI))
+	session, err := sessions.CreateSession(auth.TokenGrantRefreshToken(refreshPayload.JTI))
 	if err != nil {
 		return err
 	}
 
-	accountInfo, err := session.AccountService.GetUserByID(session.CurrentCredentials().AccountID)
+	me, err := session.Me(context.Background())
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to fetch user info for account (%s): %s", me.ID, err)
 	}
 
-	avatar, err := session.AvatarService.GetOne(accountInfo.ID)
+	avatar, err := session.Services.Avatar.GetOne(context.Background(), me.ID)
 	if err != nil {
 		return err
 	}
@@ -178,14 +170,14 @@ func Handler(event *handler.CommandEvent) error {
 			WithTimestamp(time.Now()).
 			WithAuthorIcon(avatarURL).
 			WithAuthorNamef("New account saved for %s", event.User().Username).
-			WithDescriptionf("Successfully logged into **%s**\nYou now have (%d/25) saved accounts.", accountInfo.DisplayName, len(userEntry.Accounts)+1),
+			WithDescriptionf("Successfully logged into **%s**\nYou now have (%d/25) saved accounts.", me.DisplayName, len(userEntry.Accounts)+1),
 		),
 	)
 
 	return err
 }
 
-func waitForConfirmAndGetToken(client *eos.Client, authClient *account.AuthClient, deviceCode string, interval, timeout time.Duration) (eos.Token, error) {
+func waitForConfirmAndGetToken(client *eos.Client, authClient *auth.AuthClient, deviceCode string, interval, timeout time.Duration) (eos.Token, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
@@ -198,16 +190,12 @@ func waitForConfirmAndGetToken(client *eos.Client, authClient *account.AuthClien
 			return eos.Token{}, ctx.Err()
 		case <-ticker.C:
 			token, err := client.GetToken(
-				&account.AuthClient{
-					ID:     consts.UEFNClientID,
-					Secret: consts.UEFNClientSecret,
-				},
-				account.TokenGrantClientCredentials(),
-				account.TokenTypeDefault,
+				ctx,
+				authClient,
+				auth.TokenGrantDeviceCode(deviceCode),
 			)
 			if err != nil {
-				log.Println(err)
-				continue
+				return eos.Token{}, err
 			}
 
 			return token, nil

@@ -5,9 +5,8 @@ import (
 	"log"
 	"runtime"
 
-	"github.com/8h9x/BlastBot/pkg/fortniteapicom"
-
 	"github.com/8h9x/BlastBot/internal/cache"
+	"github.com/8h9x/BlastBot/pkg/fortniteapicom"
 )
 
 func main() {
@@ -24,7 +23,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	cosmetics := fnAPIClient.GetCosmetics()
+	cosmetics := fnAPIClient.GetBRCosmetics()
 
 	log.Println(cosmetics)
 

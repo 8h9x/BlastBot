@@ -1,11 +1,12 @@
 package showtoken
 
 import (
+	"context"
 	"fmt"
 	"time"
 
 	"github.com/8h9x/BlastBot/internal/sessions"
-	"github.com/8h9x/fortgo/account"
+	"github.com/8h9x/fortgo/auth"
 	"github.com/disgoorg/disgo/discord"
 	"github.com/disgoorg/disgo/handler"
 )
@@ -23,18 +24,19 @@ func Handler(event *handler.CommandEvent) error {
 		return fmt.Errorf("unable to get session for user (%s): %s", discordId, err)
 	}
 
-	exchange, err := session.AccountService.GetExchangeCode()
+	exchange, err := session.Services.Account.GetExchangeCode(context.Background(), nil)
 	if err != nil {
 		return err
 	}
 
-	token, err := session.AccountService.GetToken(
-		&account.AuthClient{
+	token, err := session.Services.Account.GetToken(
+		context.Background(),
+		&auth.AuthClient{
 			ID:     "xyza7891p5D7s9R6Gm6moTHWGloerp7B",
 			Secret: "Knh18du4NVlFs+3uQ+ZPpDCVto0WYf4yXP8+OcwVt1o",
 		},
-		account.TokenGrantExchangeCode(exchange.Code),
-		account.TokenTypeEG1,
+		auth.TokenGrantExchangeCode(exchange.Code),
+		auth.TokenTypeEG1,
 	)
 
 	embed := discord.NewEmbed().

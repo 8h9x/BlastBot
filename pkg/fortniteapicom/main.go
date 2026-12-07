@@ -1,104 +1,28 @@
 package fortniteapicom
 
 import (
-	"fmt"
-	"net/http"
+	"context"
 	"strings"
 
-	"github.com/8h9x/fortgo/rest"
+	"github.com/8h9x/fortniteapicom"
 )
 
 type Client struct {
-	httpClient *http.Client
-	cosmetics  map[string]CosmeticItem
+	restClient *fortniteapicom.Client
+	cosmetics  map[string]fortniteapicom.BRCosmetic
 	nameMap    map[string]string
 }
 
 func New() *Client {
 	return &Client{
-		httpClient: &http.Client{},
-		cosmetics:  make(map[string]CosmeticItem),
+		restClient: fortniteapicom.NewClient(),
+		cosmetics:  make(map[string]fortniteapicom.BRCosmetic),
 		nameMap:    make(map[string]string),
 	}
 }
 
-func (c *Client) fetchCosmetics() ([]CosmeticItem, error) {
-	req, err := rest.NewRequest(
-		http.MethodGet,
-		"https://fortnite-api.com",
-		"v2/cosmetics/br",
-	)
-	if err != nil {
-		return []CosmeticItem{}, err
-	}
-
-	res, err := c.httpClient.Do(req)
-	if err != nil {
-		return []CosmeticItem{}, err
-	}
-
-	var data CosmeticListResponse
-
-	err = rest.DecodeResponse(res, &data)
-	if err != nil {
-		return []CosmeticItem{}, err
-	}
-
-	return data.Data, nil
-}
-
-func (c *Client) fetchCosmeticByID(id string) (CosmeticItem, error) {
-	req, err := rest.NewRequest(
-		http.MethodGet,
-		"https://fortnite-api.com",
-		fmt.Sprintf("v2/cosmetics/br/%s", strings.ToLower(id)),
-	)
-	if err != nil {
-		return CosmeticItem{}, err
-	}
-
-	res, err := c.httpClient.Do(req)
-	if err != nil {
-		return CosmeticItem{}, err
-	}
-
-	var data CosmeticSearchResponse
-
-	err = rest.DecodeResponse(res, &data)
-	if err != nil {
-		return CosmeticItem{}, err
-	}
-
-	return data.Data, nil
-}
-
-func (c *Client) fetchCosmeticByName(name string) (CosmeticItem, error) {
-	req, err := rest.NewRequest(
-		http.MethodGet,
-		"https://fortnite-api.com",
-		fmt.Sprintf("v2/cosmetics/br/search?name=%s", name),
-	)
-	if err != nil {
-		return CosmeticItem{}, err
-	}
-
-	res, err := c.httpClient.Do(req)
-	if err != nil {
-		return CosmeticItem{}, err
-	}
-
-	var data CosmeticSearchResponse
-
-	err = rest.DecodeResponse(res, &data)
-	if err != nil {
-		return CosmeticItem{}, err
-	}
-
-	return data.Data, nil
-}
-
 func (c *Client) PreloadCache() error {
-	cosmetics, err := c.fetchCosmetics()
+	cosmetics, err := c.restClient.GetBRCosmeticsList(context.Background())
 	if err != nil {
 		return err
 	}
@@ -111,17 +35,17 @@ func (c *Client) PreloadCache() error {
 	return nil
 }
 
-func (c *Client) GetCosmetics() map[string]CosmeticItem {
+func (c *Client) GetBRCosmetics() map[string]fortniteapicom.BRCosmetic {
 	return c.cosmetics
 }
 
-func (c *Client) GetCosmeticByID(id string) (CosmeticItem, error) {
+func (c *Client) GetBRCosmeticByID(id string) (fortniteapicom.BRCosmetic, error) {
 	lowerID := strings.ToLower(id)
 
 	if _, ok := c.cosmetics[lowerID]; !ok {
-		cosmetic, err := c.fetchCosmeticByID(id)
+		cosmetic, err := c.restClient.GetBRCosmeticByID(context.Background(), id)
 		if err != nil {
-			return CosmeticItem{}, err
+			return fortniteapicom.BRCosmetic{}, err
 		}
 
 		c.cosmetics[lowerID] = cosmetic
@@ -130,20 +54,24 @@ func (c *Client) GetCosmeticByID(id string) (CosmeticItem, error) {
 	return c.cosmetics[lowerID], nil
 }
 
-func (c *Client) GetCosmeticByName(name string) (CosmeticItem, error) {
+func (c *Client) GetBRCosmeticByName(name string) (fortniteapicom.BRCosmetic, error) {
 	if id, ok := c.nameMap[strings.ToLower(name)]; !ok {
-		cosmetic, err := c.GetCosmeticByID(id)
+		cosmetic, err := c.GetBRCosmeticByID(id)
 		if err != nil {
-			return CosmeticItem{}, err
+			return fortniteapicom.BRCosmetic{}, err
 		}
 
 		c.nameMap[strings.ToLower(cosmetic.Name)] = cosmetic.ID
 
 		return cosmetic, nil
 	} else {
-		cosmetic, err := c.fetchCosmeticByName(name)
+		cosmetic, err := c.restClient.SearchBRCosmetic(
+			context.Background(),
+			fortniteapicom.NewCosmeticSearchOptions().
+				WithName(name),
+		)
 		if err != nil {
-			return CosmeticItem{}, err
+			return fortniteapicom.BRCosmetic{}, err
 		}
 
 		c.nameMap[strings.ToLower(cosmetic.Name)] = cosmetic.ID

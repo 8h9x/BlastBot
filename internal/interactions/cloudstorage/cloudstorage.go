@@ -1,6 +1,7 @@
 package cloudstorage
 
 import (
+	"context"
 	"fmt"
 	"sort"
 
@@ -55,11 +56,14 @@ func Register(router *handler.Mux) {
 }
 
 func listUserCloudstorageSorted(session *fortgo.Client) ([]fortnite.CloudstorageFilePointerUser, error) {
-	accountID := session.CurrentCredentials().AccountID
-
-	cloudstorageList, err := session.FortniteService.ListUserCloudstorage(accountID)
+	me, err := session.Me(context.Background())
 	if err != nil {
-		return nil, fmt.Errorf("unable to get cloudstorage files for account (%s): %s", accountID, err)
+		return nil, fmt.Errorf("failed to fetch user info for account (%s): %s", me.ID, err)
+	}
+
+	cloudstorageList, err := session.Services.Fortnite.ListUserCloudstorage(context.Background(), me.ID)
+	if err != nil {
+		return nil, fmt.Errorf("unable to get cloudstorage files for account (%s): %s", me.ID, err)
 	}
 
 	sort.Slice(cloudstorageList, func(i, j int) bool {

@@ -11,7 +11,7 @@ import (
 	"github.com/8h9x/fortgo"
 	"github.com/8h9x/fortgo/fortnite"
 	"github.com/8h9x/fortgo/mcp"
-	"github.com/8h9x/fortgo/rest"
+	"github.com/8h9x/fortgo/request"
 )
 
 type RawItem[T any] struct {
@@ -52,7 +52,7 @@ func (s *WinterfestGiftService) Register() error {
 func (s *WinterfestGiftService) Tick() {
 	log.Println("Starting WinterfestGiftService gift opening loop...") // TODO: discord channel alert
 
-	mockSessions := []fortgo.Client{}
+	mockSessions := []*fortgo.Client{}
 
 	for _, session := range mockSessions {
 		err := s.OpenGift(session, "ERG.Node.A.1")
@@ -64,7 +64,7 @@ func (s *WinterfestGiftService) Tick() {
 	}
 }
 
-func (s *WinterfestGiftService) OpenGift(client fortgo.Client, rewardNodeID string) error {
+func (s *WinterfestGiftService) OpenGift(client *fortgo.Client, rewardNodeID string) error {
 	res, err := client.ClientQuestLogin("athena", "")
 	if err != nil {
 		return fmt.Errorf("WinterfestGiftService: unable to claim rewardNode: %s\n%s", rewardNodeID, err)
@@ -72,7 +72,7 @@ func (s *WinterfestGiftService) OpenGift(client fortgo.Client, rewardNodeID stri
 
 	var profileRes mcp.Profile
 
-	err = rest.DecodeResponse(res, &profileRes)
+	err = request.DecodeResponse(res, &profileRes)
 	if err != nil {
 		return fmt.Errorf("unable to parse ClientQuestLogin response: %s", err)
 	}

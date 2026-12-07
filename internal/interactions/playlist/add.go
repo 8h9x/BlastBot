@@ -1,6 +1,7 @@
 package mnemonic
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -39,9 +40,9 @@ func FavoriteAddHandler(event *handler.CommandEvent) error {
 
 	event.CreateMessage(discord.NewMessageCreate().WithEmbeds(embed))
 
-	me, err := session.AccountService.GetUserByID(session.CurrentCredentials().AccountID)
+	me, err := session.Me(context.Background())
 	if err != nil {
-		return fmt.Errorf("unable to fetch me: %s", err)
+		return fmt.Errorf("failed to fetch user info for account (%s): %s", me.ID, err)
 	}
 
 	err = event.CreateMessage(discord.MessageCreate{

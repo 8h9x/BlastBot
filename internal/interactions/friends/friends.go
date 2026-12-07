@@ -1,6 +1,7 @@
 package friends
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/8h9x/BlastBot/internal/sessions"
@@ -49,7 +50,12 @@ func userLookupAutocompleteHandler(event *handler.AutocompleteEvent) error {
 		return fmt.Errorf("unable to get session for user (%s): %s", discordId, err)
 	}
 
-	matches, err := session.UserSearchService.Search(session.CurrentCredentials().AccountID, usersearch.PlatformEpic, event.Data.String("id"))
+	me, err := session.Me(context.Background())
+	if err != nil {
+		return fmt.Errorf("failed to fetch user info for account (%s): %s", me.ID, err)
+	}
+
+	matches, err := session.Services.UserSearch.Search(context.Background(), me.ID, usersearch.PlatformEpic, event.Data.String("id"))
 	if err != nil {
 		return fmt.Errorf("unable to search for user (%s): %s", discordId, err)
 	}

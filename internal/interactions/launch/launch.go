@@ -1,12 +1,13 @@
 package launch
 
 import (
+	"context"
 	"fmt"
 	"time"
 
 	"github.com/8h9x/BlastBot/internal/sessions"
 	"github.com/8h9x/fortgo/account"
-	"github.com/8h9x/fortgo/consts"
+	"github.com/8h9x/fortgo/auth"
 	"github.com/disgoorg/disgo/discord"
 	"github.com/disgoorg/disgo/handler"
 )
@@ -49,31 +50,31 @@ func Handler(event *handler.CommandEvent) error {
 		return fmt.Errorf("unable to get session for user (%s): %s", discordId, err)
 	}
 
-	me, err := session.AccountService.GetUserByID(session.CurrentCredentials().AccountID)
+	me, err := session.Me(context.Background())
 	if err != nil {
-		return fmt.Errorf("unable to fetch me: %s", err)
+		return fmt.Errorf("failed to fetch user info for account (%s): %s", me.ID, err)
 	}
 
-	exchange, err := session.AccountService.GetExchangeCode()
-	if err != nil {
-		return err
-	}
-
-	launcherClient := &account.AuthClient{
-		ID:     consts.LauncherClientID,
-		Secret: consts.LauncherClientSecret,
-	}
-
-	exchangeCredentials, err := session.AccountService.GetToken(
-		launcherClient,
-		account.TokenGrantExchangeCode(exchange.Code),
-		account.TokenTypeEG1,
+	exchange, err := session.Services.Account.GetExchangeCode(
+		context.Background(),
+		account.NewExchangeCodeConfig().
+			WithConsumingClientID(auth.LauncherClient.ID),
 	)
 	if err != nil {
 		return err
 	}
 
-	launcherExchange, err := session.AccountService.GetExchangeCode()
+	exchangeCredentials, err := session.Services.Account.GetToken(
+		context.Background(),
+		auth.LauncherClient,
+		auth.TokenGrantExchangeCode(exchange.Code),
+		auth.TokenTypeEG1,
+	)
+	if err != nil {
+		return err
+	}
+
+	launcherExchange, err := session.Services.Account.GetExchangeCode(context.Background(), nil)
 	if err != nil {
 		return err
 	}

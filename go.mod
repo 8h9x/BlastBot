@@ -1,9 +1,10 @@
 module github.com/8h9x/BlastBot
 
-go 1.27
+go 1.27.1
 
 require (
-	github.com/8h9x/fortgo v0.0.0-20261121231039-b28ce03eed29
+	github.com/8h9x/fortgo v0.0.0-20261207023534-22d522b891ed
+	github.com/8h9x/fortniteapicom v0.0.0-20261203230444-e8dcff11b0d1
 	github.com/disgoorg/disgo v0.20.0
 	github.com/disgoorg/snowflake/v2 v2.0.3
 	github.com/go-chi/chi/v5 v5.5.1-0.20261018135022-9f8adb1aabaa

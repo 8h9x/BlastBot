@@ -1,6 +1,7 @@
 package redeem
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -33,7 +34,12 @@ func Handler(event *handler.CommandEvent) error {
 		return fmt.Errorf("unable to get session for user (%s): %s", discordId, err)
 	}
 
-	codeData, err := session.FulfillmentService.RedeemCodeForAccount(session.CurrentCredentials().AccountID, code)
+	me, err := session.Me(context.Background())
+	if err != nil {
+		return fmt.Errorf("failed to fetch user info for account (%s): %s", me.ID, err)
+	}
+
+	codeData, err := session.Services.Fulfillment.RedeemCodeForAccount(context.Background(), me.ID, code)
 	if err != nil {
 		return fmt.Errorf("unable to redeem code: %s", err)
 	}
